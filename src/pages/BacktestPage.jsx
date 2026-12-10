@@ -9,19 +9,24 @@ import {
   recordListingOutcome,
 } from '../services/ipoService';
 
+const CACHE_TTL_MS = 60_000;
+let cachedSummary = null;
+let cachedIpos = null;
+let lastLoadedAt = 0;
+
 export default function BacktestPage() {
-  const [summary, setSummary] = useState(null);
-  const [ipos, setIpos] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [summary, setSummary] = useState(() => cachedSummary);
+  const [ipos, setIpos] = useState(() => cachedIpos ?? []);
+  const [loading, setLoading] = useState(() => !cachedSummary || !cachedIpos);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
-  const [form, setForm] = useState({
-    ipoMasterId: '',
-    issuePrice: '',
+  const [form, setForm] = useState(() => ({
+    ipoMasterId: cachedIpos?.[0]?.id ?? '',
+    issuePrice: String(cachedIpos?.[0]?.priceBandMax || ''),
     day3ClosingGmp: '',
     actualListingPrice: '',
-  });
+  }));
 
   const loadData = useCallback(async () => {
     try {
@@ -31,8 +36,11 @@ export default function BacktestPage() {
         fetchClosedIpos(),
         fetchActiveIpos(),
       ]);
-      setSummary(bt);
       const merged = [...closed, ...active];
+      cachedSummary = bt;
+      cachedIpos = merged;
+      lastLoadedAt = Date.now();
+      setSummary(bt);
       setIpos(merged);
       if (merged.length > 0 && !form.ipoMasterId) {
         setForm((prev) => ({
@@ -49,7 +57,9 @@ export default function BacktestPage() {
   }, [form.ipoMasterId]);
 
   useEffect(() => {
-    loadData();
+    if (!cachedSummary || !cachedIpos || Date.now() - lastLoadedAt > CACHE_TTL_MS) {
+      loadData();
+    }
   }, [loadData]);
 
   async function handleRecordOutcome(e) {

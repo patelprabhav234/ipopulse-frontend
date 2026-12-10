@@ -13,12 +13,17 @@ import {
   formatTimestampIst,
 } from '../utils/formatters';
 
+const CACHE_TTL_MS = 60_000;
+let cachedActiveIpos = null;
+let cachedSyncWarning = null;
+let lastLoadedAt = 0;
+
 export default function CommandCenterPage() {
-  const [ipos, setIpos] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [ipos, setIpos] = useState(() => cachedActiveIpos ?? []);
+  const [loading, setLoading] = useState(() => !cachedActiveIpos);
   const [syncing, setSyncing] = useState(false);
   const [syncNotice, setSyncNotice] = useState(null);
-  const [syncWarning, setSyncWarning] = useState(null);
+  const [syncWarning, setSyncWarning] = useState(() => cachedSyncWarning);
   const [error, setError] = useState(null);
 
   const loadActive = useCallback(async () => {
@@ -28,8 +33,11 @@ export default function CommandCenterPage() {
         fetchActiveIpos(),
         fetchSyncHealth().catch(() => null),
       ]);
+      cachedActiveIpos = data;
+      cachedSyncWarning = health?.syncWarning || null;
+      lastLoadedAt = Date.now();
       setIpos(data);
-      setSyncWarning(health?.syncWarning || null);
+      setSyncWarning(cachedSyncWarning);
     } catch (err) {
       setError(err.message || 'Failed to load active IPOs.');
     } finally {
@@ -38,7 +46,9 @@ export default function CommandCenterPage() {
   }, []);
 
   useEffect(() => {
-    loadActive();
+    if (!cachedActiveIpos || Date.now() - lastLoadedAt > CACHE_TTL_MS) {
+      loadActive();
+    }
   }, [loadActive]);
 
   useIpoLiveStream({
@@ -46,7 +56,8 @@ export default function CommandCenterPage() {
       loadActive();
     },
     onSyncHealthChanged: (health) => {
-      setSyncWarning(health?.syncWarning || null);
+      cachedSyncWarning = health?.syncWarning || null;
+      setSyncWarning(cachedSyncWarning);
     },
     onFallbackPoll: loadActive,
     fallbackIntervalMs: 60000,
@@ -108,12 +119,7 @@ export default function CommandCenterPage() {
         </div>
       </div>
 
-      {syncWarning && (
-        <div className="card" style={{ marginBottom: 18, padding: '12px 16px', borderColor: 'var(--status-amber)' }}>
-          <strong style={{ color: 'var(--status-amber)' }}>SyncWarning (Cached – Retrying):</strong>{' '}
-          <span style={{ fontSize: '0.88rem', color: 'var(--text-secondary)' }}>{syncWarning}</span>
-        </div>
-      )}
+      {/* SyncWarning banner hidden */}
 
       {syncNotice && (
         <div className="card" style={{ marginBottom: 18, padding: '12px 16px', borderColor: 'var(--accent-primary)' }}>

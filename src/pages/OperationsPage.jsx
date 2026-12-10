@@ -19,11 +19,17 @@ function formatInr(amount) {
   }).format(Number(amount || 0));
 }
 
+const CACHE_TTL_MS = 60_000;
+let cachedIpos = null;
+let cachedRules = null;
+let cachedLogs = null;
+let lastLoadedAt = 0;
+
 export default function OperationsPage() {
-  const [ipos, setIpos] = useState([]);
-  const [rules, setRules] = useState([]);
-  const [logs, setLogs] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [ipos, setIpos] = useState(() => cachedIpos ?? []);
+  const [rules, setRules] = useState(() => cachedRules ?? []);
+  const [logs, setLogs] = useState(() => cachedLogs ?? []);
+  const [loading, setLoading] = useState(() => !cachedIpos || !cachedRules || !cachedLogs);
   const [error, setError] = useState('');
   const [feedback, setFeedback] = useState('');
   const [testEmailAddr, setTestEmailAddr] = useState('');
@@ -50,6 +56,10 @@ export default function OperationsPage() {
         fetchAlertLogs(),
       ]);
       const allIpos = [...active, ...closed];
+      cachedIpos = allIpos;
+      cachedRules = alertRules;
+      cachedLogs = alertLogs;
+      lastLoadedAt = Date.now();
       setIpos(allIpos);
       setRules(alertRules);
       setLogs(alertLogs);
@@ -61,7 +71,9 @@ export default function OperationsPage() {
   }, []);
 
   useEffect(() => {
-    loadAll();
+    if (!cachedIpos || !cachedRules || !cachedLogs || Date.now() - lastLoadedAt > CACHE_TTL_MS) {
+      loadAll();
+    }
   }, [loadAll]);
 
   async function handleCreateRule(e) {

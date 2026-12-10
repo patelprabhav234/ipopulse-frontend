@@ -8,10 +8,34 @@ const SERIES = [
   { key: 'totalTimes', label: 'Total', color: '#38bdf8' },
 ];
 
-export default function SubscriptionChart({ history }) {
+function formatAxisTimeIst(isoString) {
+  if (!isoString) return '';
+  const d = new Date(isoString);
+  if (Number.isNaN(d.getTime())) return '';
+  return new Intl.DateTimeFormat('en-IN', {
+    timeZone: 'Asia/Kolkata',
+    day: '2-digit',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(d);
+}
+
+export default function SubscriptionChart({ history: rawHistory }) {
   const [hoverIdx, setHoverIdx] = useState(null);
 
-  if (!history || history.length === 0) {
+  const firstNonZeroIdx = (rawHistory || []).findIndex((pt) =>
+    SERIES.some((s) => Number(pt[s.key] || 0) > 0)
+  );
+  const history =
+    rawHistory && rawHistory.length > 0
+      ? firstNonZeroIdx > 0
+        ? rawHistory.slice(firstNonZeroIdx)
+        : rawHistory
+      : [];
+
+  if (history.length === 0) {
     return (
       <div style={{ padding: 24, textAlign: 'center', color: 'var(--text-secondary)' }}>
         No subscription snapshots recorded yet. Trigger &ldquo;Sync Live&rdquo; during market hours to plot demand curves.
@@ -20,8 +44,8 @@ export default function SubscriptionChart({ history }) {
   }
 
   const width = 720;
-  const height = 260;
-  const pad = { top: 20, right: 24, bottom: 38, left: 52 };
+  const height = 264;
+  const pad = { top: 20, right: 32, bottom: 42, left: 52 };
   const plotW = width - pad.left - pad.right;
   const plotH = height - pad.top - pad.bottom;
 
@@ -136,7 +160,7 @@ export default function SubscriptionChart({ history }) {
                 fill="#64748b"
                 fontSize="10"
               >
-                {`T${idx + 1}`}
+                {formatAxisTimeIst(pt.capturedAt) || `T${idx + 1}`}
               </text>
             </g>
           );

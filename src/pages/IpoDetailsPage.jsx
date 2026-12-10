@@ -14,10 +14,14 @@ import {
   formatTimestampIst,
 } from '../utils/formatters';
 
+const CACHE_TTL_MS = 60_000;
+const detailsCache = new Map();
+
 export default function IpoDetailsPage() {
   const { id } = useParams();
-  const [details, setDetails] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const cachedEntry = detailsCache.get(id);
+  const [details, setDetails] = useState(cachedEntry?.data ?? null);
+  const [loading, setLoading] = useState(!cachedEntry?.data);
   const [error, setError] = useState(null);
   const [activeTab, setActiveTab] = useState('overview');
   const [rhpUrlInput, setRhpUrlInput] = useState('');
@@ -27,25 +31,40 @@ export default function IpoDetailsPage() {
   const [panCount, setPanCount] = useState(1);
   const [simulatedOdds, setSimulatedOdds] = useState(null);
 
-  const handlePanChange = async (newPans) => {
+  const computeMultiPanOdds = (baseOdds, pans) => {
+    if (!baseOdds) return null;
+    const s = Number(baseOdds.subscriptionTimes || 0);
+    if (s <= 1) {
+      return { ...baseOdds, probabilityPct: 100, label: '100% Firm Allotment' };
+    }
+    const prob = (1 - Math.pow(1 - 1 / s, pans)) * 100;
+    const rounded = Math.round(prob * 10) / 10;
+    return {
+      ...baseOdds,
+      probabilityPct: rounded,
+      label: `~${rounded}% (${pans} PAN${pans > 1 ? 's' : ''})`,
+    };
+  };
+
+  const handlePanChange = (newPans) => {
     const clamped = Math.max(1, Math.min(10, Number(newPans) || 1));
     setPanCount(clamped);
     if (clamped === 1) {
       setSimulatedOdds(null);
       return;
     }
-    try {
-      const sim = await simulateAllotment(id, clamped);
-      setSimulatedOdds(sim);
-    } catch {
-      // keep existing odds if simulation fails
-    }
+    setSimulatedOdds({
+      retail: computeMultiPanOdds(details?.retailAllotmentOdds, clamped),
+      snii: computeMultiPanOdds(details?.sniiAllotmentOdds, clamped),
+      bnii: computeMultiPanOdds(details?.bniiAllotmentOdds, clamped),
+    });
   };
 
   const loadDetails = useCallback(async () => {
     try {
       setError(null);
       const data = await fetchIpoDetails(id);
+      detailsCache.set(id, { data, loadedAt: Date.now() });
       setDetails(data);
     } catch (err) {
       setError(err.message || 'Failed to load IPO details.');
@@ -55,8 +74,19 @@ export default function IpoDetailsPage() {
   }, [id]);
 
   useEffect(() => {
+    const entry = detailsCache.get(id);
+    if (entry?.data) {
+      setDetails(entry.data);
+      setLoading(false);
+      if (Date.now() - entry.loadedAt < CACHE_TTL_MS) {
+        return;
+      }
+    } else {
+      setDetails(null);
+      setLoading(true);
+    }
     loadDetails();
-  }, [loadDetails]);
+  }, [id, loadDetails]);
 
   useIpoLiveStream({
     ipoId: id,
@@ -157,9 +187,9 @@ export default function IpoDetailsPage() {
 
         <div style={{ marginTop: 16, display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-            <AllotmentBadge odds={simulatedOdds?.retail ?? details.retailAllotmentOdds} categoryLabel="Retail" />
-            <AllotmentBadge odds={simulatedOdds?.snii ?? details.sniiAllotmentOdds} categoryLabel="sNII" />
-            <AllotmentBadge odds={simulatedOdds?.bnii ?? details.bniiAllotmentOdds} categoryLabel="bNII" />
+            <AllotmentBadge odds={simulatedOdds?.retail ?? details.retailAllotmentOdds} categoryLabel="Retail" openDate={details.openDate} closeDate={details.closeDate} />
+            <AllotmentBadge odds={simulatedOdds?.snii ?? details.sniiAllotmentOdds} categoryLabel="sNII" openDate={details.openDate} closeDate={details.closeDate} />
+            <AllotmentBadge odds={simulatedOdds?.bnii ?? details.bniiAllotmentOdds} categoryLabel="bNII" openDate={details.openDate} closeDate={details.closeDate} />
           </div>
           <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
             <span>Family PANs: <strong>{panCount}</strong></span>

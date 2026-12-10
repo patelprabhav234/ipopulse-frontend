@@ -5,17 +5,28 @@ import ValuationTag from '../components/ValuationTag';
 import { fetchClosedIpos, fetchUpcomingIpos } from '../services/ipoService';
 import { formatCurrencyInr, formatMultiple, formatPercent } from '../utils/formatters';
 
+const CACHE_TTL_MS = 60_000;
+let cachedUpcoming = null;
+let cachedClosed = null;
+let lastLoadedAt = 0;
+
 export default function TrackerPage() {
-  const [upcoming, setUpcoming] = useState([]);
-  const [closed, setClosed] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [upcoming, setUpcoming] = useState(() => cachedUpcoming ?? []);
+  const [closed, setClosed] = useState(() => cachedClosed ?? []);
+  const [loading, setLoading] = useState(() => !cachedUpcoming || !cachedClosed);
   const [error, setError] = useState(null);
 
   useEffect(() => {
+    if (cachedUpcoming && cachedClosed && Date.now() - lastLoadedAt <= CACHE_TTL_MS) {
+      return;
+    }
     let active = true;
     async function load() {
       try {
         const [upData, clData] = await Promise.all([fetchUpcomingIpos(), fetchClosedIpos()]);
+        cachedUpcoming = upData;
+        cachedClosed = clData;
+        lastLoadedAt = Date.now();
         if (active) {
           setUpcoming(upData);
           setClosed(clData);

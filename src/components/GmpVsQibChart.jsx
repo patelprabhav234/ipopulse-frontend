@@ -70,14 +70,30 @@ export default function GmpVsQibChart({ gmpHistory = [] }) {
           const cx = xFor(i);
           const cyG = yGmp(pt.gmpPercent);
           const cyQ = yQib(pt.qibTimesAtCapture);
-          const label = new Date(pt.capturedAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' });
+          const showLabel =
+            gmpHistory.length <= 6 ||
+            i === 0 ||
+            i === gmpHistory.length - 1 ||
+            i % Math.ceil(gmpHistory.length / 5) === 0;
+          const label = new Intl.DateTimeFormat('en-IN', {
+            timeZone: 'Asia/Kolkata',
+            day: '2-digit',
+            month: 'short',
+            hour: '2-digit',
+            minute: '2-digit',
+            hour12: false,
+          })
+            .format(new Date(pt.capturedAt))
+            .replace(',', '');
           return (
             <g key={`${pt.capturedAt}-${i}`}>
               <circle cx={cx} cy={cyG} r="4" fill="var(--status-green)" />
               <circle cx={cx} cy={cyQ} r="4" fill="var(--accent-primary)" />
-              <text x={cx} y={height - 10} textAnchor="middle" fill="var(--text-muted)" fontSize="10">
-                {label}
-              </text>
+              {showLabel && (
+                <text x={cx} y={height - 10} textAnchor="middle" fill="var(--text-muted)" fontSize="10">
+                  {label}
+                </text>
+              )}
             </g>
           );
         })}
