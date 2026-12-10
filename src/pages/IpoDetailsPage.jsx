@@ -7,7 +7,7 @@ import GmpVsQibChart from '../components/GmpVsQibChart';
 import SubscriptionChart from '../components/SubscriptionChart';
 import ValuationTag from '../components/ValuationTag';
 import { useIpoLiveStream } from '../hooks/useIpoLiveStream';
-import { analyzeIpoRhp, evaluateIpo, fetchIpoDetails } from '../services/ipoService';
+import { analyzeIpoRhp, evaluateIpo, fetchIpoDetails, simulateAllotment } from '../services/ipoService';
 import {
   formatCurrencyInr,
   formatMultiple,
@@ -27,6 +27,23 @@ export default function IpoDetailsPage() {
   const [rhpFile, setRhpFile] = useState(null);
   const [analyzing, setAnalyzing] = useState(false);
   const [aiError, setAiError] = useState(null);
+  const [panCount, setPanCount] = useState(1);
+  const [simulatedOdds, setSimulatedOdds] = useState(null);
+
+  const handlePanChange = async (newPans) => {
+    const clamped = Math.max(1, Math.min(10, Number(newPans) || 1));
+    setPanCount(clamped);
+    if (clamped === 1) {
+      setSimulatedOdds(null);
+      return;
+    }
+    try {
+      const sim = await simulateAllotment(id, clamped);
+      setSimulatedOdds(sim);
+    } catch {
+      // keep existing odds if simulation fails
+    }
+  };
 
   const loadDetails = useCallback(async () => {
     try {
@@ -143,15 +160,37 @@ export default function IpoDetailsPage() {
               <span style={{ fontSize: '0.95rem' }}>({formatPercent(evalData.estimatedGainPct)})</span>
             </div>
             <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-              GMP: {formatCurrencyInr(evalData.gmpAmount)} · Last Synced: {formatTimestampIst(details.lastSyncedAt)}
+              GMP: {formatCurrencyInr(evalData.gmpAmount)}
+              {details.gmpTrend && details.gmpTrend !== 'Flat' ? ` (${details.gmpTrend} ${details.gmp24hChange > 0 ? '+' : ''}${details.gmp24hChange})` : ''}
+              {' '}· Last Synced: {formatTimestampIst(details.lastSyncedAt)}
             </div>
+            {typeof details.ipoPulseScore === 'number' && (
+              <div style={{ marginTop: 6, display: 'flex', justifyContent: 'flex-end', gap: 6 }}>
+                <span className={`badge ${details.ipoPulseScore >= 75 ? 'badge-green' : details.ipoPulseScore >= 55 ? 'badge-blue' : 'badge-neutral'}`}>
+                  IpoPulse Score: {details.ipoPulseScore}/100 ({details.signal})
+                </span>
+              </div>
+            )}
           </div>
         </div>
 
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 16 }}>
-          <AllotmentBadge odds={details.retailAllotmentOdds} categoryLabel="Retail" />
-          <AllotmentBadge odds={details.sniiAllotmentOdds} categoryLabel="sNII" />
-          <AllotmentBadge odds={details.bniiAllotmentOdds} categoryLabel="bNII" />
+        <div style={{ marginTop: 16, display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+            <AllotmentBadge odds={simulatedOdds?.retail ?? details.retailAllotmentOdds} categoryLabel="Retail" />
+            <AllotmentBadge odds={simulatedOdds?.snii ?? details.sniiAllotmentOdds} categoryLabel="sNII" />
+            <AllotmentBadge odds={simulatedOdds?.bnii ?? details.bniiAllotmentOdds} categoryLabel="bNII" />
+          </div>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
+            <span>Family PANs: <strong>{panCount}</strong></span>
+            <input
+              type="range"
+              min="1"
+              max="10"
+              value={panCount}
+              onChange={(e) => handlePanChange(e.target.value)}
+              style={{ width: 100, accentColor: 'var(--accent-primary)' }}
+            />
+          </label>
         </div>
       </div>
 
@@ -280,16 +319,15 @@ export default function IpoDetailsPage() {
         <GmpVsQibChart gmpHistory={details.gmpHistory} />
       </div>
 
-      {/* NSE vs BSE vs Combined Table */}
+      {/* NSE Category-Wise Bid Breakdown */}
       <div className="card">
-        <h2 style={{ margin: '0 0 14px', fontSize: '1.1rem' }}>Category-Wise Bid Breakdown (NSE vs. BSE vs. Combined)</h2>
+        <h2 style={{ margin: '0 0 14px', fontSize: '1.1rem' }}>Category-Wise Bid Breakdown (NSE)</h2>
         <div className="table-wrap">
           <table className="data-table">
             <thead>
               <tr>
                 <th>Category</th>
                 <th>NSE</th>
-                <th>BSE</th>
                 <th>Combined</th>
                 <th>Total Shares Bid</th>
                 <th>Shares Offered</th>
@@ -300,7 +338,6 @@ export default function IpoDetailsPage() {
                 <tr key={row.category} style={row.category === 'Total' ? { fontWeight: 700, background: 'rgba(56, 189, 248, 0.06)' } : undefined}>
                   <td>{row.category}</td>
                   <td className="mono">{formatMultiple(row.nseTimes)}</td>
-                  <td className="mono">{formatMultiple(row.bseTimes)}</td>
                   <td className="mono" style={{ color: 'var(--accent-primary)', fontWeight: 600 }}>
                     {formatMultiple(row.combinedTimes)}
                   </td>

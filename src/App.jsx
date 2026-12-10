@@ -106,7 +106,7 @@ export default function App() {
               path="/operations"
               element={(
                 <RequireAuth authChecking={authChecking}>
-                  <OperationsPage onApplicationsChanged={handleApplicationsChanged} />
+                  <OperationsPage />
                 </RequireAuth>
               )}
             />

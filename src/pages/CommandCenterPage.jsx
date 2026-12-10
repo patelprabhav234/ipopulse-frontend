@@ -88,7 +88,7 @@ export default function CommandCenterPage() {
             Live IPO Command Center
           </h1>
           <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.92rem' }}>
-            Consolidated NSE + BSE live subscription multiples, allotment odds, and GMP signals.
+            Live NSE subscription multiples, allotment odds, and GMP signals.
           </p>
         </div>
 
@@ -103,7 +103,7 @@ export default function CommandCenterPage() {
             disabled={syncing}
           >
             <RefreshCw size={15} className={syncing ? 'spin' : ''} />
-            {syncing ? 'Syncing NSE & BSE...' : 'Sync Live'}
+            {syncing ? 'Syncing NSE...' : 'Sync Live'}
           </button>
         </div>
       </div>
@@ -135,7 +135,7 @@ export default function CommandCenterPage() {
             No currently OPEN IPOs found in the database.
           </p>
           <button type="button" className="btn btn-primary" onClick={handleSyncLive} disabled={syncing}>
-            Fetch Live NSE/BSE Issues
+            Fetch Live NSE Issues
           </button>
         </div>
       ) : (
@@ -148,6 +148,22 @@ export default function CommandCenterPage() {
                     <span className="badge badge-blue">{ipo.issueType}</span>
                     <span className="badge badge-neutral">{ipo.exchange}</span>
                     <ValuationTag verdict={ipo.valuationVerdict} />
+                    {typeof ipo.ipoPulseScore === 'number' && (
+                      <span
+                        className={`badge ${
+                          ipo.ipoPulseScore >= 75
+                            ? 'badge-green'
+                            : ipo.ipoPulseScore >= 55
+                              ? 'badge-blue'
+                              : ipo.ipoPulseScore >= 35
+                                ? 'badge-neutral'
+                                : 'badge-red'
+                        }`}
+                        title={`IpoPulse Score: ${ipo.ipoPulseScore}/100`}
+                      >
+                        Score {ipo.ipoPulseScore} · {ipo.signal}
+                      </span>
+                    )}
                   </div>
                   <h2 style={{ margin: '6px 0 2px', fontSize: '1.18rem' }}>{ipo.CompanyName || ipo.companyName}</h2>
                   <span className="mono" style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>

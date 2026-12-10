@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { BarChart3, CheckCircle2, Target, XCircle } from 'lucide-react';
+import { BarChart3, CheckCircle2, Target, Trash2, XCircle } from 'lucide-react';
 import {
+  deleteListingOutcome,
   fetchActiveIpos,
   fetchBacktestSummary,
   fetchClosedIpos,
@@ -14,6 +15,7 @@ export default function BacktestPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [deletingId, setDeletingId] = useState(null);
   const [form, setForm] = useState({
     ipoMasterId: '',
     issuePrice: '',
@@ -213,6 +215,7 @@ export default function BacktestPage() {
                   <th>Actual %</th>
                   <th>Error %</th>
                   <th>Hit</th>
+                  <th>Action</th>
                 </tr>
               </thead>
               <tbody>
@@ -254,6 +257,29 @@ export default function BacktestPage() {
                           <XCircle size={12} style={{ marginRight: 4 }} /> Miss
                         </span>
                       )}
+                    </td>
+                    <td>
+                      <button
+                        type="button"
+                        className="btn btn-secondary"
+                        style={{ padding: '4px 8px', color: 'var(--status-red)' }}
+                        disabled={deletingId === row.ipoMasterId}
+                        onClick={async () => {
+                          try {
+                            setDeletingId(row.ipoMasterId);
+                            setError('');
+                            await deleteListingOutcome(row.ipoMasterId);
+                            await loadData();
+                          } catch (err) {
+                            setError(err.message || 'Failed to delete listing outcome.');
+                          } finally {
+                            setDeletingId(null);
+                          }
+                        }}
+                        title="Remove backtest outcome"
+                      >
+                        <Trash2 size={14} />
+                      </button>
                     </td>
                   </tr>
                 ))}

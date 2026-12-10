@@ -1,19 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
-import { BellRing, ExternalLink, Mail, Plus, Trash2, Wallet } from 'lucide-react';
+import { BellRing, Mail, Plus, Trash2 } from 'lucide-react';
 import {
   createAlertRule,
-  createApplication,
   deleteAlertRule,
-  deleteApplication,
   fetchActiveIpos,
   fetchAlertLogs,
   fetchAlertRules,
-  fetchApplications,
-  fetchApplicationsSummary,
   fetchClosedIpos,
   sendTestAlertEmail,
   updateAlertRule,
-  updateApplicationStatus,
 } from '../services/ipoService';
 
 function formatInr(amount) {
@@ -24,10 +19,8 @@ function formatInr(amount) {
   }).format(Number(amount || 0));
 }
 
-export default function OperationsPage({ onApplicationsChanged }) {
+export default function OperationsPage() {
   const [ipos, setIpos] = useState([]);
-  const [applications, setApplications] = useState([]);
-  const [appSummary, setAppSummary] = useState(null);
   const [rules, setRules] = useState([]);
   const [logs, setLogs] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -35,14 +28,6 @@ export default function OperationsPage({ onApplicationsChanged }) {
   const [feedback, setFeedback] = useState('');
   const [testEmailAddr, setTestEmailAddr] = useState('');
   const [sendingTest, setSendingTest] = useState(false);
-
-  const [appForm, setAppForm] = useState({
-    ipoMasterId: '',
-    applicantAlias: '',
-    category: 'Retail',
-    lotsApplied: 1,
-    registrarName: 'KFinTech',
-  });
 
   const [ruleForm, setRuleForm] = useState({
     ipoMasterId: '',
@@ -58,75 +43,26 @@ export default function OperationsPage({ onApplicationsChanged }) {
   const loadAll = useCallback(async () => {
     try {
       setError('');
-      const [active, closed, apps, summary, alertRules, alertLogs] = await Promise.all([
+      const [active, closed, alertRules, alertLogs] = await Promise.all([
         fetchActiveIpos(),
         fetchClosedIpos(),
-        fetchApplications(),
-        fetchApplicationsSummary(),
         fetchAlertRules(),
         fetchAlertLogs(),
       ]);
       const allIpos = [...active, ...closed];
       setIpos(allIpos);
-      setApplications(apps);
-      setAppSummary(summary);
       setRules(alertRules);
       setLogs(alertLogs);
-
-      if (allIpos.length > 0 && !appForm.ipoMasterId) {
-        setAppForm((prev) => ({ ...prev, ipoMasterId: allIpos[0].id }));
-      }
-      if (onApplicationsChanged) {
-        onApplicationsChanged(summary);
-      }
     } catch (err) {
-      setError(err.message || 'Failed to load portfolio & alerts.');
+      setError(err.message || 'Failed to load alerts.');
     } finally {
       setLoading(false);
     }
-  }, [appForm.ipoMasterId, onApplicationsChanged]);
+  }, []);
 
   useEffect(() => {
     loadAll();
   }, [loadAll]);
-
-  async function handleAddApplication(e) {
-    e.preventDefault();
-    setError('');
-    setFeedback('');
-    try {
-      await createApplication({
-        ipoMasterId: appForm.ipoMasterId,
-        applicantAlias: appForm.applicantAlias,
-        category: appForm.category,
-        lotsApplied: Number(appForm.lotsApplied),
-        registrarName: appForm.registrarName,
-      });
-      setAppForm((prev) => ({ ...prev, applicantAlias: '', lotsApplied: 1 }));
-      setFeedback('Application logged.');
-      await loadAll();
-    } catch (err) {
-      setError(err.message || 'Failed to create application.');
-    }
-  }
-
-  async function handleStatusChange(id, status) {
-    try {
-      await updateApplicationStatus(id, status);
-      await loadAll();
-    } catch (err) {
-      setError(err.message || 'Failed to update status.');
-    }
-  }
-
-  async function handleDeleteApp(id) {
-    try {
-      await deleteApplication(id);
-      await loadAll();
-    } catch (err) {
-      setError(err.message || 'Failed to delete application.');
-    }
-  }
 
   async function handleCreateRule(e) {
     e.preventDefault();
@@ -195,181 +131,15 @@ export default function OperationsPage({ onApplicationsChanged }) {
     <div>
       <div className="page-header">
         <div>
-          <h1 className="page-title">Multi-PAN Applications &amp; Day-3 Alerts</h1>
+          <h1 className="page-title">Day-3 Alerts</h1>
           <p className="page-subtitle">
-            Track alias-based IPO applications, registrar allotment links, blocked capital, and automated MailKit alerts.
+            Automated MailKit alerts for high-conviction IPOs.
           </p>
         </div>
       </div>
 
       {error && <div className="alert alert-error">{error}</div>}
       {feedback && <div className="alert alert-success">{feedback}</div>}
-
-      <div className="stats-grid" style={{ marginBottom: 20 }}>
-        <div className="stat-card">
-          <div className="stat-label">Active Blocked Capital</div>
-          <div className="stat-value" style={{ color: 'var(--status-amber)' }}>
-            {appSummary ? formatInr(appSummary.totalActiveBlockedCapital) : '--'}
-          </div>
-          <div className="stat-sub">Across OPEN &amp; pending CLOSED IPOs</div>
-        </div>
-        <div className="stat-card">
-          <div className="stat-label">Active Applications</div>
-          <div className="stat-value">{appSummary?.activeApplicationsCount ?? 0}</div>
-          <div className="stat-sub">Awaiting allotment</div>
-        </div>
-        <div className="stat-card">
-          <div className="stat-label">Allotted / Not Allotted</div>
-          <div className="stat-value">
-            <span style={{ color: 'var(--status-green)' }}>{appSummary?.allottedCount ?? 0}</span>
-            {' / '}
-            <span style={{ color: 'var(--text-muted)' }}>{appSummary?.notAllottedCount ?? 0}</span>
-          </div>
-          <div className="stat-sub">Historical allotment outcomes</div>
-        </div>
-      </div>
-
-      <div className="card" style={{ marginBottom: 20 }}>
-        <div className="card-header">
-          <h2 className="card-title">
-            <Wallet size={16} style={{ verticalAlign: '-2px', marginRight: 6 }} />
-            Multi-PAN Application &amp; Registrar Tracker
-          </h2>
-        </div>
-
-        <form onSubmit={handleAddApplication} className="form-grid" style={{ marginBottom: 16, alignItems: 'end' }}>
-          <div className="form-field">
-            <label htmlFor="app-ipo">IPO</label>
-            <select
-              id="app-ipo"
-              value={appForm.ipoMasterId}
-              onChange={(e) => setAppForm((p) => ({ ...p, ipoMasterId: e.target.value }))}
-            >
-              {ipos.map((ipo) => (
-                <option key={ipo.id} value={ipo.id}>
-                  {ipo.companyName} ({ipo.symbol})
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="form-field">
-            <label htmlFor="app-alias">Applicant Alias (No raw PAN)</label>
-            <input
-              id="app-alias"
-              type="text"
-              placeholder="e.g. Family-A (Primary)"
-              value={appForm.applicantAlias}
-              onChange={(e) => setAppForm((p) => ({ ...p, applicantAlias: e.target.value }))}
-              required
-            />
-          </div>
-          <div className="form-field">
-            <label htmlFor="app-cat">Category</label>
-            <select
-              id="app-cat"
-              value={appForm.category}
-              onChange={(e) => setAppForm((p) => ({ ...p, category: e.target.value }))}
-            >
-              <option value="Retail">Retail</option>
-              <option value="sNII">sNII</option>
-              <option value="bNII">bNII</option>
-            </select>
-          </div>
-          <div className="form-field">
-            <label htmlFor="app-lots">Lots</label>
-            <input
-              id="app-lots"
-              type="number"
-              min="1"
-              value={appForm.lotsApplied}
-              onChange={(e) => setAppForm((p) => ({ ...p, lotsApplied: e.target.value }))}
-              required
-            />
-          </div>
-          <div className="form-field">
-            <label htmlFor="app-reg">Registrar</label>
-            <select
-              id="app-reg"
-              value={appForm.registrarName}
-              onChange={(e) => setAppForm((p) => ({ ...p, registrarName: e.target.value }))}
-            >
-              <option value="KFinTech">KFinTech</option>
-              <option value="LinkIntime">LinkIntime</option>
-              <option value="Bigshare">Bigshare</option>
-              <option value="Maashitla">Maashitla</option>
-            </select>
-          </div>
-          <div>
-            <button type="submit" className="btn btn-primary" disabled={!appForm.ipoMasterId}>
-              <Plus size={14} style={{ marginRight: 4 }} /> Log Application
-            </button>
-          </div>
-        </form>
-
-        {loading ? (
-          <div className="loading-state">Loading applications...</div>
-        ) : applications.length === 0 ? (
-          <div className="empty-state">No applications logged yet.</div>
-        ) : (
-          <div className="table-wrap">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Applicant Alias</th>
-                  <th>IPO</th>
-                  <th>Category</th>
-                  <th>Lots</th>
-                  <th>Amount Blocked</th>
-                  <th>Registrar</th>
-                  <th>Status</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {applications.map((app) => (
-                  <tr key={app.id}>
-                    <td style={{ fontWeight: 600 }}>{app.applicantAlias}</td>
-                    <td>{app.companyName} ({app.symbol})</td>
-                    <td><span className="badge badge-blue">{app.category}</span></td>
-                    <td className="mono">{app.lotsApplied}</td>
-                    <td className="mono">{formatInr(app.amountBlocked)}</td>
-                    <td>
-                      <a
-                        href={app.registrarUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}
-                      >
-                        {app.registrarName} <ExternalLink size={12} />
-                      </a>
-                    </td>
-                    <td>
-                      <select
-                        value={app.Status || app.status}
-                        onChange={(e) => handleStatusChange(app.id, e.target.value)}
-                      >
-                        <option value="Applied">Applied</option>
-                        <option value="Allotted">Allotted</option>
-                        <option value="NotAllotted">NotAllotted</option>
-                      </select>
-                    </td>
-                    <td>
-                      <button
-                        type="button"
-                        className="btn btn-secondary"
-                        onClick={() => handleDeleteApp(app.id)}
-                        title="Delete application"
-                      >
-                        <Trash2 size={14} />
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
 
       <div className="card">
         <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>

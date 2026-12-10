@@ -123,7 +123,7 @@ export default function LoginPage({ onAuthenticated, authChecking = false }) {
             : statusError
               ? 'Could not verify server initialization status.'
               : initialized
-                ? 'Enter your owner email and password to access live NSE/BSE feeds, alerts, and portfolio tools.'
+                ? 'Enter your owner email and password to access live NSE feeds, alerts, and portfolio tools.'
                 : 'No owner account exists yet. Create your single-user owner login (min 12 chars with uppercase, lowercase, digit, and symbol).'}
         </p>
 

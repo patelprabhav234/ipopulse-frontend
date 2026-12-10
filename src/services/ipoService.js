@@ -218,35 +218,8 @@ export function recordListingOutcome(ipoId, payload) {
   });
 }
 
-// Phase 3: Multi-PAN Applications & Registrar Tracker
-export function fetchApplications(params = {}) {
-  const qs = new URLSearchParams();
-  if (params.ipoId) qs.set('ipoId', params.ipoId);
-  if (params.status) qs.set('status', params.status);
-  const query = qs.toString();
-  return requestJson(`${API_ROOT}/applications${query ? `?${query}` : ''}`);
-}
-
-export function fetchApplicationsSummary() {
-  return requestJson(`${API_ROOT}/applications/summary`);
-}
-
-export function createApplication(payload) {
-  return requestJson(`${API_ROOT}/applications`, {
-    method: 'POST',
-    body: JSON.stringify(payload),
-  });
-}
-
-export function updateApplicationStatus(id, status) {
-  return requestJson(`${API_ROOT}/applications/${id}/status`, {
-    method: 'PATCH',
-    body: JSON.stringify({ status }),
-  });
-}
-
-export function deleteApplication(id) {
-  return requestJson(`${API_ROOT}/applications/${id}`, {
+export function deleteListingOutcome(ipoId) {
+  return requestJson(`${API_ROOT}/backtest/${ipoId}/outcome`, {
     method: 'DELETE',
   });
 }
@@ -284,4 +257,12 @@ export async function logoutOwner() {
   } catch {
     // ignore network errors during logout; local session is already cleared
   }
+}
+
+export async function simulateAllotment(id, pans = 1) {
+  const response = await fetch(`${API_BASE}/${id}/allotment-simulator?pans=${encodeURIComponent(pans)}`);
+  if (!response.ok) {
+    throw new Error('Failed to simulate allotment probability');
+  }
+  return response.json();
 }

@@ -1,67 +1,12 @@
-import { useCallback, useEffect, useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
-import { Activity, BarChart3, BellRing, CalendarClock, LogOut, Wifi } from 'lucide-react';
-import { useIpoLiveStream } from '../hooks/useIpoLiveStream';
-import { fetchApplicationsSummary, fetchSyncHealth } from '../services/ipoService';
+import { Activity, BarChart3, BellRing, CalendarClock, LogOut } from 'lucide-react';
 import { getAuthToken } from '../utils/authStorage';
 import { isIndianMarketHoursNow } from '../utils/formatters';
 
-function getStatusBadgeClass(status) {
-  if (status === 'Live') return 'badge-green';
-  if (status === 'Cached – Retrying') return 'badge-amber';
-  return 'badge-neutral';
-}
-
-function formatBlockedCapital(amount) {
-  const num = Number(amount || 0);
-  if (num >= 100000) {
-    return `₹${(num / 100000).toFixed(2)}L Blocked`;
-  }
-  return `₹${num.toLocaleString('en-IN')} Blocked`;
-}
-
-export default function Navbar({ blockedCapitalRefreshKey = 0, user = null, onLogout = null }) {
+export default function Navbar({ user = null, onLogout = null }) {
   const navigate = useNavigate();
   const isAuthenticated = Boolean(getAuthToken());
   const marketOpen = isIndianMarketHoursNow();
-  const [health, setHealth] = useState(null);
-  const [blockedCapital, setBlockedCapital] = useState(0);
-
-  const loadHeaderStats = useCallback(async () => {
-    try {
-      const h = await fetchSyncHealth().catch(() => null);
-      if (h) setHealth(h);
-
-      if (getAuthToken()) {
-        const appSummary = await fetchApplicationsSummary().catch(() => null);
-        if (appSummary) setBlockedCapital(appSummary.totalActiveBlockedCapital || 0);
-      }
-    } catch {
-      // ignore transient header poll errors
-    }
-  }, []);
-
-  useEffect(() => {
-    loadHeaderStats();
-  }, [loadHeaderStats, blockedCapitalRefreshKey, isAuthenticated]);
-
-  const { connectionState } = useIpoLiveStream({
-    onSyncHealthChanged: (nextHealth) => setHealth(nextHealth),
-    onFallbackPoll: loadHeaderStats,
-    fallbackIntervalMs: 30000,
-  });
-
-  const wsBadgeClass = connectionState === 'connected'
-    ? 'badge-green'
-    : connectionState === 'reconnecting'
-      ? 'badge-amber'
-      : 'badge-neutral';
-
-  const wsLabel = connectionState === 'connected'
-    ? 'WS: Live'
-    : connectionState === 'reconnecting'
-      ? 'WS: Reconnecting'
-      : 'Polling Fallback';
 
   return (
     <header className="navbar">
@@ -69,7 +14,7 @@ export default function Navbar({ blockedCapitalRefreshKey = 0, user = null, onLo
         <NavLink to="/" className="brand">
           <span className="brand-dot" />
           <span>IpoPulse</span>
-          <span className="badge badge-blue">NSE + BSE</span>
+          <span className="badge badge-blue">NSE</span>
         </NavLink>
 
         <nav className="nav-links" aria-label="Primary Navigation">
@@ -100,28 +45,11 @@ export default function Navbar({ blockedCapitalRefreshKey = 0, user = null, onLo
             className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
           >
             <BellRing size={15} style={{ verticalAlign: '-2px', marginRight: 6 }} />
-            Alerts &amp; PANs
+            Alerts
           </NavLink>
         </nav>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-          {isAuthenticated && (
-            <>
-              <NavLink to="/operations" className="badge badge-amber" style={{ textDecoration: 'none' }}>
-                {formatBlockedCapital(blockedCapital)}
-              </NavLink>
-              <span className={`badge ${wsBadgeClass}`}>
-                <Wifi size={11} style={{ marginRight: 4 }} />
-                {wsLabel}
-              </span>
-            </>
-          )}
-          <span className={`badge ${getStatusBadgeClass(health?.nseStatus)}`}>
-            NSE: {health?.nseStatus || 'Initializing'}
-          </span>
-          <span className={`badge ${getStatusBadgeClass(health?.bseStatus)}`}>
-            BSE: {health?.bseStatus || 'Initializing'}
-          </span>
           <span className={`badge ${marketOpen ? 'badge-green' : 'badge-neutral'}`}>
             {marketOpen ? 'Market Live (IST)' : 'Off-Hours'}
           </span>
