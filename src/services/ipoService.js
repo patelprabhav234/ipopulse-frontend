@@ -18,6 +18,8 @@ export async function refreshAccessToken() {
     return inflightRefreshPromise;
   }
 
+  const tokenAtStart = getAuthToken();
+
   inflightRefreshPromise = (async () => {
     try {
       const response = await fetch(`${API_ROOT}/auth/refresh`, {
@@ -27,20 +29,26 @@ export async function refreshAccessToken() {
       });
 
       if (!response.ok) {
-        clearAuthSession();
+        if (getAuthToken() === tokenAtStart) {
+          clearAuthSession();
+        }
         return null;
       }
 
       const data = await response.json();
       if (!data?.token) {
-        clearAuthSession();
+        if (getAuthToken() === tokenAtStart) {
+          clearAuthSession();
+        }
         return null;
       }
 
       saveAuthSession(data.token, data.user);
       return data.token;
     } catch {
-      clearAuthSession();
+      if (getAuthToken() === tokenAtStart) {
+        clearAuthSession();
+      }
       return null;
     } finally {
       inflightRefreshPromise = null;
@@ -67,7 +75,10 @@ async function requestJson(url, options = {}, hasRetried = false) {
     headers,
   });
 
-  if (response.status === 401 && !url.includes('/api/auth/')) {
+  const shouldSkipRefresh = ['/auth/login', '/auth/setup', '/auth/refresh', '/auth/status', '/auth/logout']
+    .some((path) => url.includes(path));
+
+  if (response.status === 401 && !shouldSkipRefresh) {
     if (!hasRetried) {
       const refreshedToken = await refreshAccessToken();
       if (refreshedToken) {
@@ -88,11 +99,20 @@ async function requestJson(url, options = {}, hasRetried = false) {
       const errBody = await response.json();
       if (errBody?.message) {
         message = errBody.message;
+      } else if (errBody?.errors && typeof errBody.errors === 'object') {
+        const flatErrors = Object.values(errBody.errors).flat().filter(Boolean);
+        if (flatErrors.length > 0) {
+          message = flatErrors.join(' ');
+        }
+      } else if (errBody?.title) {
+        message = errBody.title;
       }
     } catch {
       // ignore non-JSON error body
     }
-    throw new Error(message);
+    const err = new Error(message);
+    err.status = response.status;
+    throw err;
   }
 
   if (response.status === 204) {
@@ -255,12 +275,13 @@ export function fetchCurrentOwner() {
 }
 
 export async function logoutOwner() {
+  clearAuthSession();
   try {
     await fetch(`${API_ROOT}/auth/logout`, {
       method: 'POST',
       credentials: 'include',
     });
-  } finally {
-    clearAuthSession();
+  } catch {
+    // ignore network errors during logout; local session is already cleared
   }
 }

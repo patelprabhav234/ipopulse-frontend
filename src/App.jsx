@@ -69,7 +69,7 @@ export default function App() {
         />
         <main className="main-container">
           <Routes>
-            <Route path="/login" element={<LoginPage onAuthenticated={setUser} />} />
+            <Route path="/login" element={<LoginPage onAuthenticated={setUser} authChecking={authChecking} />} />
             <Route
               path="/"
               element={(

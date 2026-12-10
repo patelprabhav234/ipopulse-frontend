@@ -131,8 +131,8 @@ export default function Navbar({ blockedCapitalRefreshKey = 0, user = null, onLo
               className="btn btn-secondary"
               style={{ padding: '4px 10px', fontSize: '0.78rem' }}
               title={user?.email || 'Sign out'}
-              onClick={() => {
-                if (onLogout) onLogout();
+              onClick={async () => {
+                if (onLogout) await onLogout();
                 navigate('/login');
               }}
             >
