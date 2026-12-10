@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { AlertTriangle, ArrowLeft, CheckCircle2, Edit3, ExternalLink, FileText, Sparkles } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, CheckCircle2, ExternalLink, FileText, Sparkles } from 'lucide-react';
 import AllotmentBadge from '../components/AllotmentBadge';
-import EvaluationModal from '../components/EvaluationModal';
 import GmpVsQibChart from '../components/GmpVsQibChart';
 import SubscriptionChart from '../components/SubscriptionChart';
 import ValuationTag from '../components/ValuationTag';
 import { useIpoLiveStream } from '../hooks/useIpoLiveStream';
-import { analyzeIpoRhp, evaluateIpo, fetchIpoDetails, simulateAllotment } from '../services/ipoService';
+import { analyzeIpoRhp, fetchIpoDetails, simulateAllotment } from '../services/ipoService';
 import {
   formatCurrencyInr,
   formatMultiple,
@@ -20,8 +19,6 @@ export default function IpoDetailsPage() {
   const [details, setDetails] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [modalOpen, setModalOpen] = useState(false);
-  const [saving, setSaving] = useState(false);
   const [activeTab, setActiveTab] = useState('overview');
   const [rhpUrlInput, setRhpUrlInput] = useState('');
   const [rhpFile, setRhpFile] = useState(null);
@@ -72,19 +69,6 @@ export default function IpoDetailsPage() {
     fallbackIntervalMs: 60000,
   });
 
-  const handleSaveEvaluation = async (payload) => {
-    try {
-      setSaving(true);
-      await evaluateIpo(id, payload);
-      setModalOpen(false);
-      await loadDetails();
-    } catch (err) {
-      setError(err.message || 'Failed to save evaluation.');
-    } finally {
-      setSaving(false);
-    }
-  };
-
   const handleAnalyzeRhp = async (e) => {
     e.preventDefault();
     try {
@@ -131,9 +115,6 @@ export default function IpoDetailsPage() {
               RHP <ExternalLink size={14} />
             </a>
           )}
-          <button type="button" className="btn btn-primary" onClick={() => setModalOpen(true)}>
-            <Edit3 size={15} /> Edit GMP &amp; Financials
-          </button>
         </div>
       </div>
 
@@ -447,16 +428,6 @@ export default function IpoDetailsPage() {
         </div>
       </div>
         </>
-      )}
-
-      {modalOpen && (
-        <EvaluationModal
-          evaluation={evalData}
-          listingPrice={details.listingPrice}
-          onClose={() => setModalOpen(false)}
-          onSave={handleSaveEvaluation}
-          saving={saving}
-        />
       )}
     </section>
   );

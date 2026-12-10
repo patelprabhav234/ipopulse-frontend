@@ -138,13 +138,6 @@ export function fetchIpoDetails(id) {
   return requestJson(`${API_BASE}/${id}/details`);
 }
 
-export function evaluateIpo(id, payload) {
-  return requestJson(`${API_BASE}/${id}/evaluate`, {
-    method: 'POST',
-    body: JSON.stringify(payload),
-  });
-}
-
 export function syncLiveIpos() {
   return requestJson(`${API_BASE}/sync-now`, {
     method: 'POST',
